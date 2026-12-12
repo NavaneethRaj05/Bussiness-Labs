@@ -1,0 +1,11 @@
+[00:00:15] Consultant (Arjun): Hi David, thanks for meeting to review your e-commerce checkout and payment workflow.
+[00:00:40] Client (David): Thanks Arjun. We are moving paid supplier plans live next month and need three things working cleanly.
+[00:01:02] Client (David): First, we need to require company name and billing phone number during signup checkout so our invoicing team isn't chasing people later.
+[00:01:44] Consultant (Arjun): Okay, required company name and phone fields on signup checkout. What about payments and taxes?
+[00:02:10] Client (David): We already have a Stripe account, so we need Stripe configured with recurring webhooks synced, plus automated order confirmation emails copied to our ops inbox.
+[00:02:55] Consultant (Arjun): Understood. Any regional tax or extra payment providers?
+[00:03:18] Client (David): Yes—we sell across 35 US states and want live real-time sales tax calculation via Avalara at checkout, and our European buyers are asking for Klarna too.
+[00:04:05] Consultant (Arjun): Live Avalara tax lookup and Klarna are external dependencies—we'll check Brilliant Directories native tax/payment support before quoting custom webhooks. What is your target launch window?
+[00:04:40] Client (David): We are aiming to launch the new checkout flow by November 30. What will the Avalara integration depend on from our side?
+[00:05:12] Consultant (Arjun): You would need an active Avalara sandbox account and API credentials. Can you confirm your Stripe account is already verified?
+[00:05:30] Client (David): Yes, Stripe is live and we can provide Stripe test keys and Avalara sandbox credentials next Monday.

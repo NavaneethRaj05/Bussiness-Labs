@@ -1,0 +1,10 @@
+[00:00:12] Consultant (Arjun): Hi Maya, thanks for jumping on this follow-up call after reviewing our v1 proposal.
+[00:00:35] Client (Maya): Thanks Arjun. After talking with our partners, we want to adjust a few things from our first meeting.
+[00:00:58] Client (Maya): First, please drop the custom PDF directory export button—we decided buyers will just use the web view.
+[00:01:30] Consultant (Arjun): Got it, removing the custom PDF directory export from scope. What else changed?
+[00:02:02] Client (Maya): For the sticky mobile header, instead of always showing the full search bar on mobile, we want a compact collapsible search icon that expands when tapped.
+[00:02:45] Consultant (Arjun): Okay, modifying the mobile sticky header requirement to a collapsible search toggle. Anything new?
+[00:03:10] Client (Maya): Actually yes—our sales team wants a brand-new Slack and HubSpot CRM webhook integration that pushes every qualified directory lead into Slack in real time.
+[00:03:52] Consultant (Arjun): Just to be transparent, a Slack and HubSpot CRM webhook integration wasn't in our approved v1 baseline, so we'll flag that as out of scope for an additional quote. What about the timeline?
+[00:04:20] Client (Maya): Our board moved the campaign up, so we now need delivery two weeks earlier—by November 1 instead of November 15.
+[00:04:48] Consultant (Arjun): Moving the deadline two weeks earlier while adding a CRM webhook creates a schedule conflict we will flag for review before confirming.

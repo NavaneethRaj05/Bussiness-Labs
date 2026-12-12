@@ -1,0 +1,14 @@
+[00:00:10] Consultant (Arjun): Thanks for hopping on, Maya. Today we want to walk through your directory site updates and make sure we separate quick settings changes from custom builds.
+[00:00:32] Client (Maya): Sounds good. Honestly, our biggest headache right now is search. Customers tell us the website search isn't great and they can't narrow down contractors fast enough.
+[00:01:04] Consultant (Arjun): When you say search isn't great, what specific filters or behavior are missing?
+[00:01:28] Client (Maya): Right now they only search by city, and we need dropdown search filters for license type and emergency availability on the search results sidebar.
+[00:02:05] Consultant (Arjun): Got it—dropdowns on the search sidebar. Anything else on search?
+[00:02:22] Client (Maya): Maybe add a dynamic price range slider too, or even AI semantic search if that's easy, though we aren't sure what that costs yet.
+[00:03:01] Consultant (Arjun): Okay, I'll mark the dynamic price slider and AI search separately so we check what the platform supports out of the box versus custom code. What about mobile?
+[00:03:35] Client (Maya): On phones, the top menu wraps onto two ugly lines and the search bar disappears when scrolling. We need a sticky mobile header with the search bar visible.
+[00:04:12] Consultant (Arjun): Noted. Any export or reporting requests?
+[00:04:30] Client (Maya): Yes, we also want a custom PDF directory export button so corporate buyers can download filtered results as a formatted PDF.
+[00:05:10] Consultant (Arjun): Understood. What timeline are you aiming for?
+[00:05:25] Client (Maya): We want to launch before our trade show on November 20, so target delivery is November 15.
+[00:05:50] Consultant (Arjun): Do you have admin credentials ready and the list of license types?
+[00:06:08] Client (Maya): Yes, I will send the admin login and the exact list of 12 license categories tomorrow morning.

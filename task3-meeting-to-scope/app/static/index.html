@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Scope Builder — Meeting to Scope of Work</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --border: #dcdfe6;
+      --text: #1c2430;
+      --muted: #5a6577;
+      --accent: #1d4ed8;
+      --ok-bg: #dcfce7;
+      --ok-text: #166534;
+      --warn-bg: #fef3c7;
+      --warn-text: #92400e;
+      --err-bg: #fee2e2;
+      --err-text: #991b1b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    header h1 { margin: 0; font-size: 18px; }
+    nav a { color: var(--accent); text-decoration: none; margin-left: 16px; font-size: 14px; }
+    .banner {
+      padding: 10px 24px;
+      background: var(--err-bg);
+      color: var(--err-text);
+      font-size: 13px;
+      display: none;
+    }
+    main {
+      max-width: 1260px;
+      margin: 20px auto;
+      padding: 0 16px;
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 18px;
+    }
+    @media (max-width: 960px) { main { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    h2 { margin: 0 0 10px; font-size: 15px; }
+    h3 { margin: 14px 0 8px; font-size: 14px; }
+    textarea, input, select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font: inherit;
+      font-size: 13px;
+    }
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 12px;
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button.secondary { background: #e5e7eb; color: #111827; }
+    button.danger { background: #b91c1c; color: #fff; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      margin-right: 4px;
+    }
+    .ok { background: var(--ok-bg); color: var(--ok-text); }
+    .warn { background: var(--warn-bg); color: var(--warn-text); }
+    .err { background: var(--err-bg); color: var(--err-text); }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+    th, td { border: 1px solid var(--border); padding: 6px 8px; text-align: left; }
+    th { background: #f8fafc; }
+    .proj-item { border-top: 1px solid var(--border); padding: 8px 4px; cursor: pointer; }
+    .proj-item:hover { background: #f3f6fc; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Scope Builder — Transcript to Scope, Estimate &amp; Proposal</h1>
+      <div class="muted" id="status-line">Checking services...</div>
+    </div>
+    <nav>
+      <a href="/docs" target="_blank">API Docs</a>
+      <a href="http://127.0.0.1:8001" target="_blank">Knowledge Brain</a>
+      <a href="http://127.0.0.1:3000" target="_blank">Inbox Agent</a>
+    </nav>
+  </header>
+  <div id="kb-banner" class="banner"></div>
+
+  <main>
+    <section>
+      <div class="card">
+        <h2>New Project From Transcript</h2>
+        <div class="row" style="margin-top:0;">
+          <select id="sample-select"></select>
+          <button class="secondary" onclick="loadSample()">Load Sample</button>
+        </div>
+        <div style="margin-top:8px;"><input id="proj-name" placeholder="Project name (e.g. Search & Mobile Refresh)" /></div>
+        <div style="margin-top:8px;"><input id="client-name" placeholder="Client name (e.g. Maya Patel)" /></div>
+        <div style="margin-top:8px;"><input id="meeting-label" value="Meeting A" /></div>
+        <div style="margin-top:8px;"><textarea id="transcript-box" rows="9" placeholder="Paste meeting transcript with [HH:MM:SS] Speaker: ... lines"></textarea></div>
+        <div class="row">
+          <button onclick="createProject()">Analyze &amp; Build Scope</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Projects</h2>
+        <div id="project-list" class="muted">No projects yet.</div>
+      </div>
+    </section>
+
+    <section id="workspace">
+      <div class="card">
+        <h2>Select or Create a Project</h2>
+        <p class="muted">Each requirement is checked against the Knowledge Brain API before estimating hours, and proposals cannot be sent until human-approved.</p>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let samples = [];
+    let activeProjectId = null;
+
+    async function init() {
+      const [hRes, sRes, pRes] = await Promise.all([
+        fetch('/health'),
+        fetch('/api/sample-transcripts'),
+        fetch('/api/projects')
+      ]);
+      const h = await hRes.json();
+      samples = await sRes.json();
+      const projects = await pRes.json();
+
+      document.getElementById('status-line').textContent =
+        `Gemini: ${h.gemini_configured ? 'configured' : 'missing (.env)'} | Knowledge Brain: ${h.knowledge_brain.healthy ? 'online' : 'UNAVAILABLE'} | Projects: ${h.projects_count}`;
+
+      const banner = document.getElementById('kb-banner');
+      if (!h.knowledge_brain.healthy) {
+        banner.style.display = 'block';
+        banner.textContent = 'Knowledge service unavailable — feasibility checks will mark items as needs_clarification until Task 1 is running.';
+      } else {
+        banner.style.display = 'none';
+      }
+
+      const sel = document.getElementById('sample-select');
+      sel.innerHTML = samples.map((s, idx) => `<option value="${idx}">${s.filename}</option>`).join('');
+
+      const list = document.getElementById('project-list');
+      if (!projects.length) {
+        list.innerHTML = '<div class="muted">No projects created yet.</div>';
+      } else {
+        list.innerHTML = projects.map(p => `
+          <div class="proj-item" onclick="openProject('${p.id}')">
+            <div><b>${esc(p.name)}</b> (v${p.current_version})</div>
+            <div class="muted">${esc(p.client_name)} · Baseline: ${p.approved_version ? 'v' + p.approved_version : 'Not approved'}</div>
+          </div>
+        `).join('');
+      }
+      if (activeProjectId) openProject(activeProjectId);
+    }
+
+    function loadSample() {
+      const idx = Number(document.getElementById('sample-select').value);
+      const s = samples[idx];
+      if (!s) return;
+      document.getElementById('transcript-box').value = s.content;
+      if (!document.getElementById('proj-name').value) {
+        document.getElementById('proj-name').value = s.filename.replace('.txt', '').replace(/_/g, ' ');
+      }
+      if (!document.getElementById('client-name').value) {
+        document.getElementById('client-name').value = 'Client Stakeholder';
+      }
+    }
+
+    async function createProject() {
+      const name = document.getElementById('proj-name').value.trim();
+      const client_name = document.getElementById('client-name').value.trim();
+      const meeting_label = document.getElementById('meeting-label').value.trim() || 'Meeting A';
+      const transcript_text = document.getElementById('transcript-box').value.trim();
+      if (!name || !client_name || !transcript_text) {
+        alert('Enter project name, client name, and transcript.');
+        return;
+      }
+      const res = await fetch('/api/projects', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, client_name, meeting_label, transcript_text })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.detail || 'Pipeline error');
+        return;
+      }
+      activeProjectId = data.project_id;
+      await init();
+    }
+
+    async function openProject(id) {
+      activeProjectId = id;
+      const res = await fetch(`/api/projects/${id}`);
+      const data = await res.json();
+      const v = data.versions[data.versions.length - 1];
+      const ws = document.getElementById('workspace');
+
+      const reqRows = v.scope.agreed_requirements.map(r => `
+        <tr>
+          <td><b>${r.req_id}</b><div class="muted">${r.origin}</div></td>
+          <td><b>${esc(r.title)}</b><div class="muted">"${esc(r.source_quote)}" (${esc(r.speaker)} ${esc(r.timestamp)})</div></td>
+          <td><span class="badge ${r.feasibility === 'existing_configuration' ? 'ok' : (r.feasibility === 'needs_clarification' ? 'err' : 'warn')}">${r.feasibility}</span><div class="muted">${esc(r.feasibility_notes)}</div></td>
+          <td>${esc(r.acceptance_criteria)}</td>
+        </tr>
+      `).join('');
+
+      const taskRows = v.estimate.tasks.map(t => `
+        <tr>
+          <td>${t.task_id}</td>
+          <td>${t.req_id}</td>
+          <td>${esc(t.task_name)}</td>
+          <td>${t.low_hours}h</td>
+          <td><b>${t.likely_hours}h</b></td>
+          <td>${t.high_hours}h</td>
+          <td class="muted">${esc(t.reasoning)}</td>
+        </tr>
+      `).join('');
+
+      let diffHtml = '';
+      if (v.change_report) {
+        const cr = v.change_report;
+        diffHtml = `
+          <div class="card">
+            <h2>Follow-up Diff vs Approved Baseline v${cr.baseline_version}</h2>
+            <div><b>${esc(cr.summary)}</b> · Net Likely Hours Delta: <b>${cr.net_likely_hours_delta >= 0 ? '+' : ''}${cr.net_likely_hours_delta}h</b></div>
+            ${cr.deadline_change ? `<div class="badge warn" style="margin-top:6px;">Timeline: ${esc(cr.deadline_change)}</div>` : ''}
+            <table>
+              <tr><th>Change</th><th>Req</th><th>Title</th><th>Detail</th><th>Delta</th><th>Extra Quote?</th></tr>
+              ${cr.changes.map(c => `
+                <tr>
+                  <td><span class="badge ${c.change_type === 'out_of_scope' ? 'err' : (c.change_type === 'removed' ? 'warn' : 'ok')}">${c.change_type}</span></td>
+                  <td>${c.req_id}</td>
+                  <td>${esc(c.title)}</td>
+                  <td>${esc(c.detail)}</td>
+                  <td>${c.hours_delta_likely >= 0 ? '+' : ''}${c.hours_delta_likely}h</td>
+                  <td>${c.requires_extra_quote ? 'YES' : 'No'}</td>
+                </tr>
+              `).join('')}
+            </table>
+          </div>
+        `;
+      }
+
+      ws.innerHTML = `
+        <div class="card">
+          <div class="row" style="justify-content:space-between; margin-top:0;">
+            <h2 style="margin:0;">${esc(data.project.name)} — v${v.version_number}</h2>
+            <div>
+              <span class="badge ${v.approval_status === 'approved' ? 'ok' : (v.approval_status === 'rejected' ? 'err' : 'warn')}">${v.approval_status}</span>
+              <span class="muted">${v.latency_ms} ms · $${Number(v.cost_usd).toFixed(5)}</span>
+            </div>
+          </div>
+          <div class="row">
+            <input id="reviewer-name" placeholder="Reviewer name" style="width:180px;" />
+            <input id="approval-notes" placeholder="Review notes" style="flex:1;" />
+            <button onclick="approveVersion('${data.project.id}', ${v.version_number}, 'approved')">Approve Baseline</button>
+            <button class="danger" onclick="approveVersion('${data.project.id}', ${v.version_number}, 'rejected')">Reject</button>
+            <button class="secondary" onclick="sendProposal('${data.project.id}', ${v.version_number})">Send to Client</button>
+          </div>
+          ${v.sent_at ? `<div class="badge ok" style="margin-top:8px;">Sent at ${v.sent_at}</div>` : ''}
+        </div>
+
+        ${diffHtml}
+
+        <div class="card">
+          <h2>Requirements &amp; Task 1 Feasibility Checks</h2>
+          <table>
+            <tr><th>ID</th><th>Requirement &amp; Source Quote</th><th>Knowledge Brain Feasibility</th><th>Acceptance Criteria</th></tr>
+            ${reqRows}
+          </table>
+        </div>
+
+        <div class="card">
+          <h2>Task Estimates (${v.estimate.currency} ${v.estimate.hourly_rate}/hr)</h2>
+          <div>Total: Low <b>${v.estimate.total_low_hours}h</b> · Likely <b>${v.estimate.total_likely_hours}h</b> (${v.estimate.currency} ${v.estimate.estimated_total_likely}) · High <b>${v.estimate.total_high_hours}h</b></div>
+          <div class="muted">${esc(v.estimate.pricing_disclaimer)}</div>
+          <table>
+            <tr><th>Task</th><th>Req</th><th>Description</th><th>Low</th><th>Likely</th><th>High</th><th>Reasoning</th></tr>
+            ${taskRows}
+          </table>
+        </div>
+
+        <div class="card">
+          <h2>Client Proposal Preview</h2>
+          ${v.proposal.consistency_warnings.length ? `<div class="badge warn">Warnings: ${esc(v.proposal.consistency_warnings.join(' | '))}</div>` : ''}
+          <h3>Executive Summary</h3><p>${esc(v.proposal.executive_summary)}</p>
+          <h3>Problem &amp; Solution</h3><p style="white-space:pre-wrap;">${esc(v.proposal.problem_and_solution)}</p>
+          <h3>Scope &amp; Deliverables</h3><p style="white-space:pre-wrap;">${esc(v.proposal.scope_and_deliverables)}</p>
+          <h3>Effort &amp; Pricing</h3><p>${esc(v.proposal.effort_and_pricing_assumptions)}</p>
+          <h3>Exclusions &amp; Risks</h3><p class="muted">${esc([...v.proposal.exclusions_and_dependencies, ...v.proposal.risks_and_open_questions].join(' | '))}</p>
+        </div>
+
+        <div class="card">
+          <h2>Submit Follow-Up Meeting Transcript (Compares Against Baseline)</h2>
+          <div class="row" style="margin-top:0;">
+            <button class="secondary" onclick="loadSampleIntoFollowup()">Load Meeting C Sample</button>
+          </div>
+          <div style="margin-top:8px;"><textarea id="followup-box" rows="6" placeholder="Paste follow-up transcript..."></textarea></div>
+          <div class="row"><button onclick="submitFollowup('${data.project.id}')">Run Follow-up Diff &amp; Re-Estimate</button></div>
+        </div>
+      `;
+    }
+
+    function loadSampleIntoFollowup() {
+      const m = samples.find(s => s.filename.includes('meeting_c')) || samples[samples.length - 1];
+      if (m) document.getElementById('followup-box').value = m.content;
+    }
+
+    async function submitFollowup(projectId) {
+      const transcript_text = document.getElementById('followup-box').value.trim();
+      if (!transcript_text) return;
+      const res = await fetch(`/api/projects/${projectId}/followup`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ transcript_text, meeting_label: 'Meeting C (Follow-up)' })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.detail || 'Follow-up failed');
+        return;
+      }
+      await init();
+    }
+
+    async function approveVersion(projectId, ver, decision) {
+      const reviewer_name = document.getElementById('reviewer-name').value.trim() || 'Lead Consultant';
+      const notes = document.getElementById('approval-notes').value.trim();
+      await fetch(`/api/projects/${projectId}/versions/${ver}/approve`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reviewer_name, decision, notes })
+      });
+      await init();
+    }
+
+    async function sendProposal(projectId, ver) {
+      const res = await fetch(`/api/projects/${projectId}/versions/${ver}/send`, { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.detail || 'Blocked');
+        return;
+      }
+      await init();
+    }
+
+    function esc(str) {
+      return String(str || '').replace(/[&<>"']/g, s => ({
+        '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+      }[s]));
+    }
+
+    init();
+  </script>
+</body>
+</html>
