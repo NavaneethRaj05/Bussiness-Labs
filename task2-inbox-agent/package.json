@@ -1,0 +1,21 @@
+{
+  "name": "inbox-agent",
+  "version": "0.1.0",
+  "description": "TypeScript Inbox Agent calling Task 1 Knowledge Brain API with feedback learning and 20-streak autonomy guard.",
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "start": "tsx src/server.ts",
+    "dev": "tsx watch src/server.ts",
+    "test": "tsx --test tests/*.test.ts",
+    "eval": "tsx src/evaluation/runEval.ts"
+  },
+  "dependencies": {
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}
