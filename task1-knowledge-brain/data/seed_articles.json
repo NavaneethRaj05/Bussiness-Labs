@@ -1,0 +1,122 @@
+[
+  {
+    "url": "https://support.brilliantdirectories.com/support/solutions/articles/12000046281-how-to-connect-stripe-as-your-payment-gateway",
+    "title": "How to Connect Stripe as Your Payment Gateway",
+    "category": "Finance & Payments",
+    "folder": "Payment Gateways",
+    "lastmod": "2026-09-14",
+    "body_markdown": "## Prerequisites\n\nYou need an active Stripe account and admin access to your Brilliant Directories dashboard.\n\n## Connecting Stripe\n\n1. Open the Admin sidebar and navigate to Finance > Payment Settings.\n2. Under Payment Gateway, select Stripe from the gateway dropdown.\n3. Copy your Publishable Key and Secret Key from Stripe Dashboard > Developers > API Keys.\n4. Paste both keys into the Payment Gateway Credentials panel and click Save Changes.\n\n[Image: https://support.brilliantdirectories.com/helpdesk/attachments/stripe-keys-screen.png | alt=Stripe API Keys panel]\n\n## Webhook Configuration\n\nCopy the webhook endpoint URL shown in Finance > Payment Settings and add it inside Stripe under Developers > Webhooks so recurring billing events stay synced.",
+    "images": [
+      {
+        "id": "img-stripe-01",
+        "image_url": "https://support.brilliantdirectories.com/helpdesk/attachments/stripe-keys-screen.png",
+        "alt_text": "Stripe API Keys panel",
+        "surrounding_text": "Paste both keys into the Payment Gateway Credentials panel and click Save Changes.",
+        "vision_description": "Screenshot of Finance > Payment Settings showing dropdown 'Select Gateway: Stripe', fields 'Live Publishable Key (pk_live_...)' and 'Live Secret Key (sk_live_...)', a toggle 'Test Mode: Off', and a green button 'Save Payment Settings' at top right.",
+        "uncertainty_note": "",
+        "status": "described"
+      }
+    ]
+  },
+  {
+    "url": "https://support.brilliantdirectories.com/support/solutions/articles/12000051104-how-to-refund-a-payment-and-cancel-a-subscription",
+    "title": "How to Refund a Payment and Cancel a Subscription",
+    "category": "Finance & Payments",
+    "folder": "Transactions & Billing",
+    "lastmod": "2026-09-20",
+    "body_markdown": "## Issuing a Refund in Admin\n\n1. Go to My Members > Search Members and locate the member.\n2. Click Actions > Payment History and open the Transactions tab.\n3. Click Actions > Refund Payment next to the charge and confirm.\n\nStripe supports refunds up to 365 days after the original transaction.\n\n## Important Note About Recurring Subscriptions\n\nRefunding a payment does NOT cancel the active recurring subscription. To stop future renewals, open the member's Subscriptions tab under Payment History and click Cancel Subscription.\n\n| Action | Stops Future Charges? | Reversible? |\n| --- | --- | --- |\n| Refund Payment | No | No |\n| Cancel Subscription | Yes | Member must re-subscribe |",
+    "images": []
+  },
+  {
+    "url": "https://support.brilliantdirectories.com/support/solutions/articles/12000038192-upload-website-logo-and-configure-branding",
+    "title": "Upload Website Logo and Configure Branding",
+    "category": "Design & Appearance",
+    "folder": "Logos & Colors",
+    "lastmod": "2026-08-10",
+    "body_markdown": "## Uploading Your Main Header Logo\n\n1. Navigate to Settings > Design Settings in the Admin dashboard.\n2. Open the General tab and expand Header Logo.\n3. Click Choose Image and upload a PNG or SVG logo. Recommended dimensions are 300px wide by 75px tall with a transparent background.\n\n[Image: https://support.brilliantdirectories.com/helpdesk/attachments/design-logo-upload.png | alt=Design Settings Logo Upload]\n\n## Mobile Logo & Favicon\n\nIn the same General tab, upload a square 64x64px Favicon and toggle 'Use Mobile Header Logo' if you want a compact icon on phones.",
+    "images": [
+      {
+        "id": "img-logo-01",
+        "image_url": "https://support.brilliantdirectories.com/helpdesk/attachments/design-logo-upload.png",
+        "alt_text": "Design Settings Logo Upload",
+        "surrounding_text": "Click Choose Image and upload a PNG or SVG logo.",
+        "vision_description": "Screenshot of Settings > Design Settings > General showing 'Website Logo' uploader, slider 'Logo Max Height (px)' set to 65, checkbox 'Display Logo on Mobile', and 'Save Changes' button.",
+        "uncertainty_note": "",
+        "status": "described"
+      }
+    ]
+  },
+  {
+    "url": "https://support.brilliantdirectories.com/support/solutions/articles/12000060412-configure-member-search-filters-and-form-manager",
+    "title": "Configure Member Search Filters and Form Manager",
+    "category": "Members & Search",
+    "folder": "Search Settings",
+    "lastmod": "2026-10-02",
+    "body_markdown": "## Built-in Search Filters\n\nBrilliant Directories supports filtering member search results by Category, Sub-Category, Location (City, State, Postal Code), Keyword, and Membership Level out of the box.\n\n## Enabling Additional Custom Filters\n\n1. Open Toolbox > Form Manager and edit the Listing - Search Results or Member Profile form.\n2. Add custom fields (dropdowns or checkboxes) and toggle 'Display in Search Filter Sidebar' to Yes.\n3. Configure the Search Results Design under Settings > Design Settings > Search Results.\n\n[Image: https://support.brilliantdirectories.com/helpdesk/attachments/search-filter-sidebar.png | alt=Search Filter Sidebar Settings]\n\n## Known Limitations\n\nMulti-select faceted range sliders (such as dynamic price-range sliders) and semantic AI vector search are not built into core settings and require custom widget development or an add-on.",
+    "images": [
+      {
+        "id": "img-search-01",
+        "image_url": "https://support.brilliantdirectories.com/helpdesk/attachments/search-filter-sidebar.png",
+        "alt_text": "Search Filter Sidebar Settings",
+        "surrounding_text": "Configure the Search Results Design under Settings > Design Settings > Search Results.",
+        "vision_description": "Screenshot of Search Results widget settings showing toggles: 'Enable Keyword Search: Yes', 'Enable Location Autocomplete: Yes', 'Filter by Top Category: Yes', 'Filter by Sub-Category: Yes', and 'Results Per Page: 12'.",
+        "uncertainty_note": "",
+        "status": "described"
+      }
+    ]
+  },
+  {
+    "url": "https://support.brilliantdirectories.com/support/solutions/articles/12000041905-connect-a-custom-domain-and-enable-ssl",
+    "title": "Connect a Custom Domain and Enable SSL",
+    "category": "Getting Started",
+    "folder": "Domain & DNS",
+    "lastmod": "2026-07-19",
+    "body_markdown": "## Updating DNS Records\n\n1. In your domain registrar (GoDaddy, Cloudflare, Namecheap), point your A record for @ to your Brilliant Directories server IP shown in Settings > Domain Manager.\n2. Add a CNAME record for www pointing to your root domain.\n3. Wait 15 to 60 minutes for DNS propagation.\n\n## Enabling Free SSL\n\nOnce DNS resolves, open Settings > Domain Manager and click Install Free SSL Certificate. Avoid Cloudflare orange-cloud proxy during initial SSL verification.",
+    "images": []
+  },
+  {
+    "url": "https://support.brilliantdirectories.com/support/solutions/articles/12000055821-import-members-via-csv-file",
+    "title": "Import Members via CSV File",
+    "category": "Members & Search",
+    "folder": "Member Management",
+    "lastmod": "2026-08-29",
+    "body_markdown": "## Preparing Your CSV File\n\nDownload the sample template from My Members > Import Members. Required columns are email, subscription_id, and status.\n\n## Running the Import\n\n1. Go to My Members > Import Members.\n2. Upload your UTF-8 CSV file (maximum 5,000 rows per batch).\n3. Map CSV columns to member profile fields and click Start Import.\n\nDuplicate email addresses are skipped unless 'Overwrite Existing Members' is checked.",
+    "images": []
+  },
+  {
+    "url": "https://support.brilliantdirectories.com/support/solutions/articles/12000063018-customize-automated-email-templates-and-notifications",
+    "title": "Customize Automated Email Templates and Notifications",
+    "category": "Emails & Notifications",
+    "folder": "Email Templates",
+    "lastmod": "2026-09-25",
+    "body_markdown": "## Editing System Email Templates\n\n1. Go to Emails > Email Templates.\n2. Filter by category (Welcome, Payment Receipt, Lead Notification, Order Confirmation).\n3. Click Edit on any template to customize the subject line, HTML body, and merge variables such as %first_name% and %order_id%.\n\n## Order and Lead Alerts\n\nTo notify admins or members on new purchases or leads, enable 'Send Admin Copy' under Settings > General Settings > Email Settings.",
+    "images": []
+  },
+  {
+    "url": "https://support.brilliantdirectories.com/support/solutions/articles/12000049812-create-and-edit-membership-plans",
+    "title": "Create and Edit Membership Plans",
+    "category": "Finance & Payments",
+    "folder": "Membership Plans",
+    "lastmod": "2026-09-04",
+    "body_markdown": "## Setting Up Membership Tiers\n\n1. Open Finance > Membership Plans and click New Membership Plan.\n2. Configure Plan Name, Account Type (Free or Paid), Billing Cycle (Monthly, Quarterly, Yearly, One-Time), and Price.\n3. Under Post Publishing & Search Visibility, choose which post types and search priority this tier receives.\n\n## Trial Periods\n\nEnable Free Trial Days inside the Pricing tab to give new signups a delayed first charge via Stripe.",
+    "images": []
+  },
+  {
+    "url": "https://support.brilliantdirectories.com/support/solutions/articles/12000057740-mobile-responsiveness-and-header-menu-settings",
+    "title": "Mobile Responsiveness and Header Menu Settings",
+    "category": "Design & Appearance",
+    "folder": "Menus & Mobile",
+    "lastmod": "2026-09-11",
+    "body_markdown": "## Configuring the Mobile Menu\n\n1. Go to Toolbox > Menu Manager and edit Main Menu.\n2. Keep top-level links to 6 or fewer items so navigation collapses cleanly into the mobile hamburger drawer.\n3. Under Settings > Design Settings > Header Design, enable 'Sticky Mobile Header' and set Mobile Search Bar visibility to Show.\n\n## Known Mobile Limitations\n\nCustom third-party widgets with fixed pixel widths (over 360px) can cause horizontal scrolling on phones and require CSS media-query overrides.",
+    "images": []
+  },
+  {
+    "url": "https://support.brilliantdirectories.com/support/solutions/articles/12000066210-checkout-fields-and-tax-settings",
+    "title": "Checkout Fields and Tax Settings",
+    "category": "Finance & Payments",
+    "folder": "Checkout & Taxes",
+    "lastmod": "2026-10-01",
+    "body_markdown": "## Customizing Checkout Fields\n\nSignup and checkout fields are managed in Toolbox > Form Manager under the 'Member - Sign Up' form. You can mark billing address, phone number, or company name as required.\n\n## Tax & VAT Calculation\n\nUnder Finance > Tax & VAT Settings, you can configure flat percentage tax rates by country or state. Dynamic real-time tax APIs such as Avalara or Stripe Tax automatic lookup are not native and require a custom webhook integration.",
+    "images": []
+  }
+]

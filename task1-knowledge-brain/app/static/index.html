@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Knowledge Brain</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --border: #dcdfe6;
+      --text: #1c2430;
+      --muted: #5a6577;
+      --accent: #1d4ed8;
+      --warn-bg: #fef3c7;
+      --warn-text: #92400e;
+      --ok-bg: #dcfce7;
+      --ok-text: #166534;
+      --err-bg: #fee2e2;
+      --err-text: #991b1b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    header h1 { margin: 0; font-size: 18px; }
+    nav a {
+      color: var(--accent);
+      text-decoration: none;
+      margin-left: 16px;
+      font-size: 14px;
+    }
+    main {
+      max-width: 1120px;
+      margin: 24px auto;
+      padding: 0 16px;
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    h2 { margin: 0 0 12px; font-size: 16px; }
+    textarea, input, select {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font: inherit;
+      font-size: 14px;
+    }
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 9px 14px;
+      font: inherit;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: #e5e7eb;
+      color: #111827;
+    }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .row { display: flex; gap: 10px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .ok { background: var(--ok-bg); color: var(--ok-text); }
+    .warn { background: var(--warn-bg); color: var(--warn-text); }
+    .err { background: var(--err-bg); color: var(--err-text); }
+    .source-item, .esc-item {
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+      margin-top: 10px;
+      font-size: 13px;
+    }
+    .muted { color: var(--muted); font-size: 13px; }
+    pre {
+      background: #f3f4f6;
+      padding: 10px;
+      border-radius: 6px;
+      overflow-x: auto;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Knowledge Brain — Product Memory &amp; API</h1>
+      <div class="muted" id="health-line">Checking service status...</div>
+    </div>
+    <nav>
+      <a href="/docs" target="_blank">API Docs</a>
+      <a href="http://127.0.0.1:3000" target="_blank">Inbox Agent</a>
+      <a href="http://127.0.0.1:8002" target="_blank">Scope Builder</a>
+    </nav>
+  </header>
+
+  <main>
+    <section>
+      <div class="card">
+        <h2>Ask the Knowledge Brain</h2>
+        <textarea id="question" rows="3" placeholder="e.g. How do I process a Stripe refund and cancel a member's recurring subscription?"></textarea>
+        <div class="row">
+          <select id="retrieval-mode" style="width: auto;">
+            <option value="hybrid">Hybrid (Vector + FTS5)</option>
+            <option value="vector">Vector only</option>
+            <option value="keyword">Keyword (BM25)</option>
+          </select>
+          <button id="ask-btn" onclick="askQuestion()">Ask Question</button>
+        </div>
+        <div id="answer-box" style="margin-top: 16px;"></div>
+      </div>
+    </section>
+
+    <aside>
+      <div class="card">
+        <h2>Ingestion Status</h2>
+        <div id="ingest-summary" class="muted">Loading...</div>
+        <div class="row">
+          <button class="secondary" onclick="triggerIngestion('seed')">Reload Seed Docs</button>
+          <button class="secondary" onclick="triggerIngestion('incremental', 15)">Sync 15 Live Pages</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Human Escalation Queue</h2>
+        <div id="escalation-list" class="muted">Loading...</div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    async function loadHealthAndStatus() {
+      try {
+        const [hRes, sRes, eRes] = await Promise.all([
+          fetch('/health'),
+          fetch('/ingestion/status'),
+          fetch('/escalations?status=open')
+        ]);
+        const h = await hRes.json();
+        const s = await sRes.json();
+        const esc = await eRes.json();
+
+        document.getElementById('health-line').textContent =
+          `Status: ${h.status} | Active articles: ${h.active_articles} | Chunks: ${h.total_chunks} | Gemini key: ${h.gemini_configured ? 'configured' : 'missing (.env)'}`;
+
+        document.getElementById('ingest-summary').innerHTML =
+          `Active: <b>${s.active_articles}</b> · Removed: <b>${s.removed_articles}</b> · Images: <b>${s.total_images}</b>` +
+          (s.last_job ? `<div style="margin-top:6px;">Last job (${s.last_job.job_type}): +${s.last_job.added_count} / ~${s.last_job.updated_count} / -${s.last_job.removed_count} / !${s.last_job.failed_count}</div>` : '');
+
+        const escEl = document.getElementById('escalation-list');
+        if (!esc.length) {
+          escEl.innerHTML = '<div class="muted">No open escalations.</div>';
+        } else {
+          escEl.innerHTML = esc.map(item => `
+            <div class="esc-item">
+              <div><b>${escapeHtml(item.question)}</b></div>
+              <div class="muted">${escapeHtml(item.reason)}</div>
+              <div class="row">
+                <input id="exp-name-${item.id}" placeholder="Expert name" style="flex:1;" />
+              </div>
+              <div class="row">
+                <textarea id="exp-ans-${item.id}" rows="2" placeholder="Verified answer to add to Knowledge Brain..."></textarea>
+              </div>
+              <div class="row">
+                <button onclick="resolveEscalation('${item.id}')">Save Expert Answer</button>
+              </div>
+            </div>
+          `).join('');
+        }
+      } catch (err) {
+        document.getElementById('health-line').textContent = 'Knowledge service unavailable';
+      }
+    }
+
+    async function askQuestion() {
+      const q = document.getElementById('question').value.trim();
+      const mode = document.getElementById('retrieval-mode').value;
+      if (!q) return;
+      const btn = document.getElementById('ask-btn');
+      const box = document.getElementById('answer-box');
+      btn.disabled = true;
+      box.innerHTML = '<div class="muted">Searching knowledge base...</div>';
+
+      try {
+        const res = await fetch('/query', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ question: q, retrieval_mode: mode })
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+
+        const badgeClass = data.status === 'answered' ? 'ok' : (data.status === 'insufficient_evidence' ? 'warn' : 'err');
+        let html = `
+          <div class="row">
+            <span class="badge ${badgeClass}">${data.status}</span>
+            <span class="muted">Confidence: ${data.confidence} · ${data.latency_ms} ms · $${data.cost_usd.toFixed(5)}</span>
+          </div>
+          <p style="margin-top:10px; white-space:pre-wrap;">${escapeHtml(data.answer)}</p>
+        `;
+        if (data.escalation_id) {
+          html += `<div class="badge warn">Escalated to human queue (${data.escalation_id})</div>`;
+        }
+        if (data.sources && data.sources.length) {
+          html += '<div style="margin-top:12px;"><b>Cited Sources</b>';
+          for (const src of data.sources) {
+            html += `<div class="source-item">
+              <a href="${escapeHtml(src.url)}" target="_blank">${escapeHtml(src.title)}</a>
+              <span class="muted"> (${escapeHtml(src.section)} · score ${src.relevance})</span>
+              <div class="muted">${escapeHtml(src.excerpt)}</div>
+            </div>`;
+          }
+          html += '</div>';
+        }
+        if (data.images && data.images.length) {
+          html += '<div style="margin-top:12px;"><b>Referenced Screenshots</b>';
+          for (const img of data.images) {
+            html += `<div class="source-item">
+              <div><a href="${escapeHtml(img.image_url)}" target="_blank">${escapeHtml(img.image_url)}</a></div>
+              <div>${escapeHtml(img.description)}</div>
+              ${img.uncertainty ? `<div class="muted">Uncertainty: ${escapeHtml(img.uncertainty)}</div>` : ''}
+            </div>`;
+          }
+          html += '</div>';
+        }
+        box.innerHTML = html;
+        loadHealthAndStatus();
+      } catch (err) {
+        box.innerHTML = `<div class="badge err">Knowledge service error: ${escapeHtml(err.message)}</div>`;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function triggerIngestion(mode, maxPages) {
+      const box = document.getElementById('ingest-summary');
+      box.textContent = `Running ${mode} ingestion...`;
+      try {
+        const res = await fetch('/ingestion/run', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode, max_pages: maxPages || null, process_images: false })
+        });
+        const data = await res.json();
+        await loadHealthAndStatus();
+        alert(`Ingestion ${data.status}: added=${data.added}, updated=${data.updated}, removed=${data.removed}, failed=${data.failed}`);
+      } catch (err) {
+        box.textContent = 'Ingestion failed: ' + err.message;
+      }
+    }
+
+    async function resolveEscalation(id) {
+      const expert_name = document.getElementById('exp-name-' + id).value.trim() || 'Senior Support';
+      const expert_answer = document.getElementById('exp-ans-' + id).value.trim();
+      if (!expert_answer) return;
+      await fetch(`/escalations/${id}/resolve`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ expert_name, expert_answer })
+      });
+      loadHealthAndStatus();
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, s => ({
+        '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+      }[s]));
+    }
+
+    loadHealthAndStatus();
+  </script>
+</body>
+</html>
