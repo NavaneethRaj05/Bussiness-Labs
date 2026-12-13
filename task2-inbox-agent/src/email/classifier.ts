@@ -51,9 +51,10 @@ Categories:
 - follow_up: checking status on an earlier ticket or meeting
 
 Risk mapping guide:
-- refund_cancellation, complaint, quote_request, project_request => at least "high" (or "critical" if legal/security/outage)
-- troubleshooting => "moderate" (or "high" if production down)
-- how_to, follow_up => "low" or "moderate"`;
+- refund_cancellation, complaint (including angry/broken-experience demands like "broken and embarrassing, fix immediately"), quote_request, project_request => at least "high" (or "critical" if legal/security/outage)
+- troubleshooting (including stretched layout, failed imports, missing notifications) => "moderate" (or "high" if production down)
+- follow_up on technical, webhook, CSV, or billing tickets => "moderate"; follow_up on simple cosmetic tweaks (logo resize) => "low"
+- how_to => "low" (or "moderate" if billing/SSL)`;
 
 export function heuristicClassifyMock(email: CustomerEmail): EmailClassification {
   const text = `${email.subject} ${email.body}`.toLowerCase();

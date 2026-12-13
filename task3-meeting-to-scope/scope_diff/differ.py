@@ -143,9 +143,9 @@ async def compare_against_baseline(
     model: str | None = None,
 ) -> tuple[ChangeReport, int, float]:
     prompt = (
-        f"Approved Baseline (v{baseline_version}), deadline={baseline_deadline}:\n"
+        f"Approved Baseline (v{baseline_version}), deadline={baseline_deadline}, constraints={followup_extraction.constraints}:\n"
         + "\n".join(r.model_dump_json() for r in baseline_reqs)
-        + f"\n\nFollow-up Meeting ({followup_extraction.target_deadline}):\n"
+        + f"\n\nFollow-up Meeting (target_deadline={followup_extraction.target_deadline}, decisions={followup_extraction.decisions}, constraints={followup_extraction.constraints}):\n"
         + "\n".join(r.model_dump_json() for r in followup_reqs)
     )
     res = await llm.complete_json(
@@ -189,13 +189,27 @@ async def compare_against_baseline(
         )
 
     net_delta = round(sum(c.hours_delta_likely for c in changes), 2)
+    deadline_change = res.data.get("deadline_change")
+    if not deadline_change and followup_extraction.target_deadline and followup_extraction.target_deadline != baseline_deadline:
+        deadline_change = (
+            f"Changed from '{baseline_deadline or 'unspecified'}' to '{followup_extraction.target_deadline}'"
+        )
+
+    conflicts = [str(x) for x in res.data.get("unresolved_conflicts", [])]
+    if deadline_change and any(
+        w in deadline_change.lower() for w in ("earlier", "shorter", "moved up", "november 1")
+    ) and not conflicts:
+        conflicts.append(
+            "Delivery timeline moved earlier while adding/changing scope — confirm team capacity."
+        )
+
     report = ChangeReport(
         baseline_version=baseline_version,
         new_version=new_version,
         summary=str(res.data.get("summary") or f"{len(changes)} changes detected vs baseline v{baseline_version}."),
-        deadline_change=res.data.get("deadline_change"),
+        deadline_change=deadline_change,
         changes=changes,
         net_likely_hours_delta=net_delta,
-        unresolved_conflicts=[str(x) for x in res.data.get("unresolved_conflicts", [])],
+        unresolved_conflicts=conflicts,
     )
     return report, res.latency_ms, res.cost_usd

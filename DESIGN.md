@@ -2,17 +2,17 @@
 
 ## 1. The Business Problem in Plain Words
 
-Small software and web agencies do not lose time writing boilerplate code anymore. They lose time and margin on the three slow jobs around the code:
+Small software and web agencies do not lose time writing boilerplate code anymore. Today, clients can describe simple changes directly to coding assistants, which pushes agency prices down. What still slows a consulting team down—and eats its profit—is everything around the code:
 
-1. **Finding product answers (`task1-knowledge-brain`)**: Clients ask how settings, Stripe billing, refunds, domains, or search filters work. Answers sit across hundreds of help articles and UI screenshots that change quietly.
-2. **Answering the inbox (`task2-inbox-agent`)**: Support staff read every ticket, look up the same docs, write a reply in the right tone, and track follow-ups. One careless reply can promise an unauthorized refund or custom quote.
-3. **Turning messy calls into scopes (`task3-meeting-to-scope`)**: Clients say *"make search better"*. Turning that into requirements, checking whether the product already has a setting for it, estimating hours, and spotting out-of-scope creep in the next call normally takes days.
+1. **Finding product answers (`task1-knowledge-brain`)**: Clients constantly ask how settings, Stripe billing, refunds, custom domains, or search filters behave. The answers sit inside hundreds of help-center articles and UI screenshots that change quietly over time. Searching manually wastes support hours and produces inconsistent replies.
+2. **Answering the inbox (`task2-inbox-agent`)**: Support staff read every ticket, hunt for the right doc, write a reply in the company voice, and remember follow-ups. One careless reply can promise an unauthorized refund, leak internal assumptions, or quote custom work on the spot.
+3. **Turning messy calls into scopes (`task3-meeting-to-scope`)**: Clients speak loosely (*"make search better"*). Turning a call into concrete requirements, checking whether the product already supports half of those requests via admin settings, estimating developer hours, and spotting out-of-scope creep in follow-up meetings normally takes days.
 
-The point of building one shared Knowledge Brain behind two clients is simple: if a refund rule or a search-filter limitation changes in the help center, both the Inbox Agent and the Meeting-to-Scope Feasibility Agent see the updated fact the same day without duplicating scrapers, chunkers, or vector stores.
+Building one shared Knowledge Brain behind two independent clients solves the root duplication problem: when a refund policy or search-filter limitation changes in the help center (or via a human expert escalation), both the Inbox Agent and the Meeting-to-Scope Feasibility Agent see the updated fact the same day without copying scrapers, chunkers, or vector stores.
 
 ## 2. System Architecture
 
-Task 2 (strict TypeScript) and Task 3 (Python) are strict HTTP consumers of Task 1. Neither downstream service imports Task 1 modules or reads Task 1's SQLite database directly.
+Task 2 (strict TypeScript) and Task 3 (Python) are strict HTTP consumers of Task 1. Neither downstream service imports Task 1 code or touches Task 1's SQLite database directly.
 
 ```mermaid
 flowchart LR
@@ -46,48 +46,53 @@ flowchart LR
     FA -->|POST /query| Task1
 ```
 
-## 3. Key Design Choices and Why
+## 3. Storage & Data Model Choices
 
-### Storage: SQLite + FTS5 + Local Vector JSON (per service)
-- **Why:** A small agency or reviewer should be able to clone the repo and run `python run.py` without provisioning Postgres, pgvector, Docker, or native C++ compilers.
-- **Task 1 (`knowledge_brain.db`)**: Stores `articles`, `article_revisions` (for rollback), `chunks`, `chunks_fts` (SQLite FTS5 BM25), `images`, `ingestion_manifest` (per-URL checkpoints with `seed` vs `sitemap` origin), `crawl_jobs`, `escalations`, and `expert_knowledge` (with optional expiry dates).
-- **Task 2 (`inbox_agent.db`)**: Uses Node 22's built-in `node:sqlite` (`DatabaseSync`) so zero native addons need compilation on Windows. Tracks every draft, normalized edit diff, prompt version (`v1` vs `v2`), and the 20-consecutive-approval streak per category.
-- **Task 3 (`scope_builder.db`)**: Stores projects, raw transcripts, versioned scopes/estimates/proposals, an explicit `approved_version` pointer for baseline comparison, and an audit log.
+Each task owns an isolated SQLite database so any service can run locally with zero external infrastructure (no Postgres, pgvector, Docker, or native C++ build toolchains required):
 
-### Polite, Resumable Crawling & Image Understanding (Task 1)
-- `ingestion/sitemap.py` parses `<urlset>` and nested `<sitemapindex>`, deduplicates URLs, and diffs `lastmod` against `ingestion_manifest` so daily syncs skip unchanged articles and deactivate removed ones.
-- `ingestion/crawler.py` limits concurrency with `asyncio.Semaphore(3)`, sleeps `0.5s` between requests, retries 429/5xx/timeouts with exponential backoff, and stops retrying permanent 404/410s.
-- `multimodal/vision.py` skips tiny icons (<4 KB), detects image MIME types from magic bytes, and calls Gemini Vision (`inlineData`) with surrounding paragraph context so menu paths and CSS/admin warnings inside screenshots become searchable text.
+- **Task 1 (`knowledge_brain.db`)**:
+  - `articles` + `article_revisions`: Stores normalized markdown, SHA-256 `content_hash`, category/folder breadcrumbs, and `status` (`active` vs `removed`), plus prior revisions so corrupted scrapes can roll back cleanly.
+  - `chunks` + `chunks_fts`: Section-aware chunks with table headers preserved across splits, injected screenshot descriptions, 384-d embeddings, and SQLite FTS5 BM25 index. Updating an article deletes old chunks/FTS rows atomically before re-inserting so edits never duplicate vectors.
+  - `images`: Stores downloaded screenshot paths, surrounding paragraph context, Gemini Vision descriptions, and explicit uncertainty notes.
+  - `ingestion_manifest`: Tracks per-URL `lastmod`, `origin` (`seed` vs `sitemap`), `status` (`pending`/`done`/`failed`/`removed`), and retry attempts so interrupted crawls resume cleanly.
+  - `escalations` + `expert_knowledge`: Unanswered questions automatically create open escalation tasks; resolved answers are stored as versioned records with optional `expires_at` dates.
+- **Task 2 (`inbox_agent.db`)**: Uses Node 22's built-in `node:sqlite` (`DatabaseSync`) with zero native compilation. Stores incoming `emails`, `draft_interactions` (original input, predicted category, sources JSON, generated draft, human final reply, `was_edited`, `prompt_version`, `send_idempotency_key`), and `category_autonomy` streaks.
+- **Task 3 (`scope_builder.db`)**: Stores `projects`, raw `transcripts`, `project_versions` (extraction, scope, 3-point estimates, proposal, change report), an explicit `approved_version` pointer for baseline comparison, and `audit_logs`.
 
-### Hybrid Retrieval with RRF (Task 1)
-- Semantic-only retrieval misses exact setting names like `Send Admin Copy` or `pk_live_`. Keyword-only search misses paraphrases (*"stop recurring charges"* vs *"cancel subscription"*).
-- `retrieval/store.py` runs both 384-d cosine vector similarity and SQLite FTS5 BM25, merges them via Reciprocal Rank Fusion (`k=60`) plus exact-term overlap, and checks non-expired `expert_knowledge` rows.
+## 4. Operational & Safety Safeguards Discovered During Build
 
-### Safety Boundaries & Human-in-the-Loop (Tasks 2 & 3)
-- **Prompt-injection isolation**: Retrieved chunks (`<untrusted_context>`) and customer emails (`<untrusted_email>`) are wrapped in XML boundaries and explicitly marked untrusted.
-- **20-consecutive-approval rule (Task 2)**: `isDraftUnedited()` normalizes whitespace and compares the generated draft against the actual sent reply rather than trusting which button was clicked. High-risk categories (`refund_cancellation`, `complaint`, `quote_request`, `project_request`) are permanently `safety_locked` and never auto-send even past 20 unedited approvals. Any edit or rejection resets the streak to 0 and disables autonomy.
-- **Approved baseline diff & send gate (Task 3)**: Meeting C compares against `approved_version` rather than unapproved drafts, flags `out_of_scope` work for extra quotation, and `POST /versions/{v}/send` returns HTTP `409` until a human approves.
+Several important engineering needs came up while building and testing against real inputs:
 
-## 4. Model Routing Choices
+1. **Seed vs. Sitemap Manifest Separation**: During the first live crawl of `support.brilliantdirectories.com/support/sitemap.xml`, the 10 offline seed URLs were flagged as `removed` because they did not match live sitemap URLs. Adding an `origin` column (`seed` vs `sitemap`) ensures partial live crawls never deactivate seed fixtures.
+2. **Magic-Byte Image Inspection**: Help-center attachments hosted on S3/Freshdesk can mismatch URL file extensions. `GeminiClient.describe_image` inspects raw header bytes (`PNG`, `JPEG`, `GIF`, `WEBP`) before sending `inlineData` to Gemini Vision.
+3. **Polite Crawling & Rate-Limit Backoff**: The crawler bounds concurrency (`asyncio.Semaphore(3)`), waits `0.5s` between requests, stops retrying permanent `404`/`410` responses, and backs off on `429`/`5xx`. Both `llm.py` and `gemini.ts` respect `Retry-After` on HTTP `429`.
+4. **Prompt-Injection Isolation**: Retrieved help chunks (`<untrusted_context>`) and customer emails (`<untrusted_email>`) are wrapped in XML delimiters with explicit instructions to treat them as data only. In Task 2, deterministic code in `drafter.ts` forces `requires_human_approval = true` on all `refund_cancellation`, `complaint`, `quote_request`, and `project_request` tickets regardless of LLM output.
+5. **Normalized Edit Check for the 20-Email Rule**: `isDraftUnedited()` normalizes whitespace and line endings between `suggested_reply` and `human_final_reply` rather than trusting which UI button was clicked. High-risk categories are permanently `safety_locked = true`. Any edit, rejection, or escalation resets the streak to `0` and immediately revokes autonomy.
+6. **Approved Baseline Diff & HTTP 409 Send Gate**: In Task 3, Meeting C diffs against `approved_version` (never unapproved AI drafts) so speculative items cannot quietly become commitments, and `POST /versions/{v}/send` returns HTTP `409` until a human approves.
 
-The system calls Google Gemini's `generateContent` REST API with structured JSON (`responseMimeType: "application/json"`) in Tasks 1 & 3 and forced function-calling (`functionDeclarations` + `mode: "ANY"`) in Task 2:
-- **Fast tier (`gemini-3.5-flash-lite`, $0.30 / $2.50 per MTok)**: Email triage/classification (`task2`), screenshot transcription (`task1`), and per-requirement feasibility classification (`task3`).
-- **Balanced tier (`gemini-3.1-flash-lite`, $0.25 / $1.50 per MTok)**: Lower cost per token and higher accuracy on complex multi-agent scoping (`95.5%`) and held-out inbox triage (`80.0%`) in our benchmarks; `gemini-3.5-flash` ($0.75 / $3.75 per MTok) is also supported via `.env`.
+## 5. Model Routing Choices
 
-## 5. Features Deliberately Dropped (and Why)
+All three tasks call Google Gemini's `generateContent` API (`responseMimeType: "application/json"` in Tasks 1 & 3; forced `functionDeclarations` in Task 2). We benchmarked `gemini-3.5-flash-lite` ($0.30 / $2.50 per MTok), `gemini-3.1-flash-lite` ($0.25 / $1.50 per MTok), and `gemini-3.5-flash` ($0.75 / $3.75 per MTok):
 
-1. **Live SMTP / Gmail OAuth sending**: Replaced by a simulated send state (`INBOX_SIMULATE_EMAIL_SEND=true`) with full idempotency keys and audit logging. Wiring OAuth tokens adds setup friction without improving agent evaluation.
-2. **Real-time audio transcription (Whisper)**: Meeting transcripts start as timestamped text files (`transcripts/*.txt`) so the multi-agent pipeline and diffing can be tested deterministically.
-3. **Heavy external vector database (Pinecone / Qdrant) & local PyTorch embeddings by default**: Dropped to keep first-run setup under 10 seconds with zero GPU/Docker dependencies (`KB_EMBEDDER=st` remains opt-in).
-4. **Automatic prompt rewriting without human review**: Rather than letting an LLM silently mutate production prompts after a single edit, prompt versions (`v1`, `v2`) are explicit, version-controlled, and reversible.
+- **Fast tier (`gemini-3.5-flash-lite`)**: Selected for interactive Knowledge Brain Q&A (`1,840 ms` avg, `91.7%` pass rate) and lightweight email classification/vision extraction.
+- **Balanced tier (`gemini-3.1-flash-lite`)**: Selected as the main drafting and multi-agent reasoning model (`90.0%` on held-out Inbox evals, `100.0%` on Meeting-to-Scope evals) at ~29% lower cost per task than `3.5-flash-lite` and without `3.5-flash`'s tight free-tier daily quota ceiling.
 
-## 6. What Breaks and What I Would Build Next
+*(Note: The assignment brief names Anthropic Claude as the default model family; during evaluation, our Anthropic key failed `/v1/messages` with HTTP 400 `credit balance is too low`, so the codebase was switched to Google Gemini per user direction while keeping the same strict JSON/tool-calling contracts.)*
 
-- **Known failure modes**:
-  - Free-tier Gemini RPM/daily quotas (`gemini-3.5-flash` hit HTTP 429 on query #22 during evaluation). Backoff retries help for burst RPM, while `gemini-3.5-flash-lite` and `gemini-3.1-flash-lite` give much higher throughput.
-  - Default deterministic hash embeddings rely on lexical + character trigram overlap; subtle synonyms without shared root words perform better with `KB_EMBEDDER=st` or hosted embeddings.
-  - When Task 1 is offline, Task 2 degrades to human-only review and Task 3 marks requirements `needs_clarification` rather than guessing.
+## 6. Features Deliberately Dropped (and Why)
+
+1. **Live SMTP / Gmail OAuth sending**: Replaced by a simulated send toggle (`INBOX_SIMULATE_EMAIL_SEND=true`) with full idempotency keys and PII-redacted audit logs so reviewers can test safely without OAuth setup.
+2. **Real-time audio transcription (Whisper)**: Meeting transcripts start as timestamped speaker text (`transcripts/*.txt`) so the multi-agent pipeline and baseline diffing are reproducible.
+3. **Heavy external vector DB & default PyTorch embeddings**: Dropped to keep cold boot under 2 seconds on Windows without GPU/Docker setup (`KB_EMBEDDER=st` remains opt-in).
+4. **Silent self-modifying prompts**: Prompt revisions (`v1`, `v2`) are explicitly versioned and reversible via the UI and API rather than mutated automatically after single edits.
+
+## 7. What Breaks and What I Would Build Next
+
+- **Known limitations**:
+  - Client-side JS-rendered help-center tabs would not appear in `httpx` + `BeautifulSoup` responses without a headless browser fallback.
+  - The default deterministic hash embedder relies on word + character trigram overlap; subtle synonyms without shared root words improve under `KB_EMBEDDER=st` or hosted embeddings.
+  - When Task 1 is offline, Task 2 degrades visibly (`"Knowledge service unavailable"`) to human-only review and Task 3 marks requirements `needs_clarification` rather than fabricating answers.
 - **Next steps**:
-  1. Tighten `target_deadline` extraction on follow-up transcripts (`SC-013` missed deadline change detection).
-  2. Add pgvector + Postgres migration once article count passes 10,000+ chunks.
-  3. Add an automated regression gate that runs `runEval.ts` before promoting any new prompt version (`v3+`).
+  1. Add a Playwright fallback fetcher if a target help center requires JS rendering.
+  2. Migrate SQLite chunks to Postgres + `pgvector` once a client's knowledge base exceeds 10,000+ chunks.
+  3. Gate new prompt versions (`v3+`) behind an automated CI run of `runEval.ts` and `run_eval.py`.

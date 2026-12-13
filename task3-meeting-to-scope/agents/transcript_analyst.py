@@ -109,6 +109,7 @@ Extract structured project facts ONLY from the provided transcript chunk.
 Never invent requirements, dates, or budgets not stated in the transcript.
 Distinguish explicit_client_request from inferred_need.
 Preserve exact source_quote, speaker, and timestamp for every requirement.
+Always extract target_deadline whenever any launch date, delivery date, or schedule change is mentioned (for example "November 15" or "November 1 instead of November 15").
 
 Return strict JSON:
 {
